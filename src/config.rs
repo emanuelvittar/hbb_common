@@ -68,7 +68,7 @@ lazy_static::lazy_static! {
     static ref ONLINE: Mutex<HashMap<String, i64>> = Default::default();
     pub static ref PROD_RENDEZVOUS_SERVER: RwLock<String> = RwLock::new("".to_owned());
     pub static ref EXE_RENDEZVOUS_SERVER: RwLock<String> = Default::default();
-    pub static ref APP_NAME: RwLock<String> = RwLock::new("RustDesk".to_owned());
+    pub static ref APP_NAME: RwLock<String> = RwLock::new("TARemoto".to_owned()); // TARemoto (fork TechAlliance): nombre propio por defecto, coexiste con el RustDesk vainilla
     static ref KEY_PAIR: Mutex<Option<KeyPair>> = Default::default();
     static ref USER_DEFAULT_CONFIG: RwLock<(UserDefaultConfig, Instant)> = RwLock::new((UserDefaultConfig::load(), Instant::now()));
     pub static ref NEW_STORED_PEER_CONFIG: Mutex<HashSet<String>> = Default::default();
@@ -1185,23 +1185,17 @@ impl Config {
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     fn gen_id() -> Option<String> {
-        let hostname_as_id = BUILTIN_SETTINGS
-            .read()
-            .unwrap()
-            .get(keys::OPTION_ALLOW_HOSTNAME_AS_ID)
-            .map(|v| option2bool(keys::OPTION_ALLOW_HOSTNAME_AS_ID, v))
-            .unwrap_or(false);
-        if hostname_as_id {
-            match whoami::fallible::hostname() {
-                Ok(h) => Some(h.replace(" ", "-")),
-                Err(e) => {
-                    log::warn!("Failed to get hostname, \"{}\", fallback to auto id", e);
-                    Self::get_auto_id()
-                }
-            }
-        } else {
-            Self::get_auto_id()
-        }
+        // TARemoto (fork TechAlliance) — Plan B de identidad: el ID inicial NO se
+        // deriva de la MAC (get_auto_id), porque el RustDesk vainilla de la misma
+        // PC genera el mismo numero contra el mismo hbbs y las identidades
+        // chocan. El clon nace con un ID aleatorio en el mismo rango que usa
+        // update_id() (1_000_000_000..2_000_000_000). La identidad persistida
+        // (TARemoto.toml) no se ve afectada: gen_id solo corre si el id esta vacio.
+        Some(
+            rand::thread_rng()
+                .gen_range(1_000_000_000..2_000_000_000)
+                .to_string(),
+        )
     }
 
     fn get_auto_id() -> Option<String> {
